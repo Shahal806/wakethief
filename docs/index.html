@@ -37,7 +37,7 @@ h2{font:clamp(34px,4.6vw,58px)/1 Stencil;margin-bottom:22px}h2:empty{display:non
 #body ol{padding-left:1.1em;margin-bottom:14px}#body li{padding:5px 0}#body li b,#body p b{color:#ffb35c;font-weight:700}
 #body{margin-bottom:20px;font-size:22px;max-width:760px}#body p{max-width:34em;margin-bottom:18px}table{border-collapse:collapse}th,td{text-align:left;padding:6px 26px 6px 0;font-weight:500}.k tr:first-child th{opacity:.6}th:first-child{font-weight:700}dl{display:grid;grid-template-columns:auto auto;gap:4px 26px;justify-content:start}dd{font-weight:700}
 #fps{position:fixed;left:50%;bottom:4px;transform:translateX(-50%);font-size:16px;opacity:.8;pointer-events:none}
-#load h1{font-size:clamp(44px,9vw,84px)}#load{position:fixed;inset:0;background:#070a0d;display:grid;place-content:center;text-align:center;gap:18px}#bar{width:min(320px,70vw);height:3px;background:#ffffff22;margin:auto}#bar i{display:block;height:100%;background:#ffb35c;transform:scaleX(0);transform-origin:0 0;transition:transform .2s}
+#load h1{font-size:clamp(44px,9vw,84px)}#load{position:fixed;inset:0;padding:0 24px;background:#070a0d;display:grid;place-content:center;text-align:center;gap:18px}#bar{width:min(320px,70vw);height:3px;background:#ffffff22;margin:auto}#bar i{display:block;height:100%;background:#ffb35c;transform:scaleX(0);transform-origin:0 0;transition:transform .2s}
 body:has(#menu:not([hidden])) :is(#hud,.tb,#pauseB,#stick){visibility:hidden}
 :focus-visible{outline:2px solid #ffb35c;outline-offset:3px}
 #menu{padding:max(14px,env(safe-area-inset-top)) max(24px,7vw,env(safe-area-inset-left)) max(14px,env(safe-area-inset-bottom));justify-content:safe center;touch-action:pan-y;-webkit-overflow-scrolling:touch}
@@ -49,4 +49,5 @@ body:has(#menu:not([hidden])) :is(#hud,.tb,#pauseB,#stick){visibility:hidden}
 <div id="stick" hidden><i></i></div><button class="tb" id="bHit">Blade</button><button class="tb" id="bDash">Dash</button><button class="tb" id="bFly">Fly</button><button id="pauseB" aria-label="Pause">II</button>
 <div id="menu" hidden><div id="logo"><h1>Wakethief</h1><p>Five warships. One night. No fuel but the wind they leave behind.</p></div><h2 id="head"></h2><div id="body"></div><div id="list"></div></div>
 <div id="turn">Best with the phone turned sideways</div><div id="fps"></div><div id="load"><h1>Wakethief</h1><div id="bar"><i></i></div><p>Loading</p></div>
+<script>addEventListener('error',function(e){var l=document.getElementById('load');if(!l||l.hidden)return;var c=document.createElement('canvas'),g;try{g=c.getContext('webgl2')}catch(_){}l.querySelector('p').textContent=g?'The game could not start. Reload the page to try again.':'This browser has 3D graphics switched off, and the game needs them. Turn on graphics acceleration in the browser settings, or open this page in Chrome.'});</script>
 <script type="module" src="game.js"></script></body></html>
