@@ -1,0 +1,26 @@
+{
+  "id": "/wakethief/",
+  "name": "Wakethief",
+  "short_name": "Wakethief",
+  "description": "A 3D action game at sea, at night, in a storm. Ride the slipstream of five warships, board them and take back what they stole.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#070a0d",
+  "theme_color": "#070a0d",
+  "lang": "en",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "img/shot-chase.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Flying behind a warship" },
+    { "src": "img/shot-deck.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Fighting on deck" },
+    { "src": "img/shot-captain.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "The duel with Captain Rhee" },
+    { "src": "img/shot-phone.jpg", "sizes": "720x1280", "type": "image/jpeg", "form_factor": "narrow", "label": "Playing on a phone" }
+  ]
+}

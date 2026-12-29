@@ -1,0 +1,18 @@
+{
+  "name": "wakethief",
+  "version": "1.1.0",
+  "description": "A 3D action game at sea, at night, in a storm",
+  "author": "Shahal806",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "homepage": "https://shahal806.github.io/wakethief/",
+  "repository": "github:Shahal806/wakethief",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test.mjs",
+    "start": "python3 -m http.server 8000 -d docs"
+  },
+  "dependencies": { "three": "0.188.0" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}
