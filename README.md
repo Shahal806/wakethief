@@ -41,6 +41,18 @@ npm test         # a scripted player has to finish all five ships
 
 `src/sim.js` has all the rules and no drawing, which is how the test can play the whole game in a few seconds. `src/main.js`, `world.js` and `actor.js` do the picture. `model` has the Blender and Python scripts that make the ships, the characters, the textures, the sound effects and the music. `docs` is the site itself.
 
+## Browser regression test
+
+After `npm run build`, run these commands in a Python virtual environment.
+
+```
+python -m pip install playwright
+python -m playwright install chromium
+python tests/browser.py
+```
+
+To reuse an installed Chromium, skip the browser download and set `CHROMIUM` to its executable path. The test serves `docs` on a temporary loopback port. It clicks through restart, timeout and retry, advances all five ships with the built-in pilot, checks the victory menu and starts again offline. Manual frame stepping skips intermediate graphics and sound, so check real-time performance separately.
+
 ## Licence
 
 [MIT](LICENSE). Made by [Shahal806](https://github.com/Shahal806) for PointBreak Studio. Other people's work used here is listed in [THIRD-PARTY.md](THIRD-PARTY.md).
