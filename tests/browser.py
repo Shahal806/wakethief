@@ -52,6 +52,22 @@ def campaign(page):
     assert page.locator("#order").inner_text()
 
 
+def silent_start(page):
+    page.context.set_offline(False)
+    page.add_init_script("""
+        window.AudioContext = window.webkitAudioContext = class {
+            constructor() { throw new Error('Audio unavailable') }
+        }
+    """)
+    page.reload()
+    page.get_by_role("button", name="Begin").click()
+    page.evaluate("__w.frame(.03)")
+    assert page.locator("#order").is_visible()
+    page.keyboard.press("p")
+    page.get_by_role("button", name="Back to it").click()
+    assert page.locator("#menu").is_hidden()
+
+
 def main():
     site = Path(__file__).resolve().parents[1] / "docs"
     handler = partial(Handler, directory=str(site))
@@ -66,6 +82,7 @@ def main():
             page.set_default_timeout(90000)
             page.goto(f"http://127.0.0.1:{server.server_port}/?manual&q=low")
             campaign(page)
+            silent_start(page)
             assert not errors, errors
         finally:
             browser.close()
