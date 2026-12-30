@@ -14,6 +14,19 @@ class Handler(SimpleHTTPRequestHandler):
             super().log_request(code, size)
 
 
+def menu_focus(page):
+    page.get_by_role("button", name="Settings", exact=True).focus()
+    page.keyboard.press("Enter")
+    assert page.locator("#list button:focus").inner_text().startswith("Picture")
+    page.keyboard.press("ArrowDown")
+    page.keyboard.press("ArrowRight")
+    assert page.locator("#list button:focus").inner_text().startswith("Music")
+    page.keyboard.press("Tab")
+    assert page.locator("#list button:focus").inner_text().startswith("Sound")
+    page.keyboard.press("Escape")
+    assert page.locator("#list button:focus").inner_text() == "Settings"
+
+
 def campaign(page):
     def click(label):
         page.get_by_role("button", name=label, exact=True).click()
@@ -81,6 +94,7 @@ def main():
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.set_default_timeout(90000)
             page.goto(f"http://127.0.0.1:{server.server_port}/?manual&q=low")
+            menu_focus(page)
             campaign(page)
             silent_start(page)
             assert not errors, errors
