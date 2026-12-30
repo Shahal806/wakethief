@@ -332,8 +332,38 @@ let page = 'title', from = 'title', sel = 0, cur
 const show = v => v === true ? 'on' : v === false ? 'off' : v
 function saveOpt() { store.set('options', opt); audio.vol = { music: opt.music / 10, sfx: opt.sfx / 10 }; audio.setVol() }
 const set = (n, k, L) => [n, d => { opt[k] = L[(L.indexOf(opt[k]) + (d || 1) + L.length) % L.length]; saveOpt(); if (k === 'quality') { tier = opt.quality === 'auto' ? (touch ? 'low' : 'medium') : opt.quality; scale = 1; rt.samples = TIER[tier].ms; size() } menu('settings', sel) }, show(opt[k])], num = (n, k) => [n, d => { opt[k] = d ? clamp(opt[k] + d, 0, 10) : (opt[k] + 1) % 11; saveOpt(); menu('settings', sel) }, opt[k]]
-function back() { menu(from) }
-function menu(p, s = 0) { if (p === 'title' || p === 'pause') from = p; page = p; cur = PAGES[p](); sel = s; const m = $('#menu'); m.hidden = false; m.className = p; $('#logo').hidden = p !== 'title'; $('#head').textContent = cur.head || ''; $('#body').innerHTML = cur.html || ''; const L = $('#list'); L.innerHTML = ''; cur.items.forEach(([n, f, v], i) => { const b = document.createElement('button'); b.textContent = n; if (v !== undefined) { const e = document.createElement('em'); e.textContent = v; b.append(e) } b.onclick = () => { audio.start(); audio.play('ui'); sel = i; f() }; b.onfocus = b.onmouseenter = () => { sel = i; mark() }; L.append(b) }); mark() }
+let returnSelection = 0
+function back() { menu(from, returnSelection) }
+function menu(p, s = 0) {
+  const list = $('#list')
+  const restoreFocus = list.contains(document.activeElement)
+  if (p === 'title' || p === 'pause') from = p
+  else if (page === from) returnSelection = sel
+  page = p
+  cur = PAGES[p]()
+  sel = Math.min(s, cur.items.length - 1)
+  const m = $('#menu')
+  m.hidden = false
+  m.className = p
+  $('#logo').hidden = p !== 'title'
+  $('#head').textContent = cur.head || ''
+  $('#body').innerHTML = cur.html || ''
+  list.replaceChildren()
+  cur.items.forEach(([n, f, v], i) => {
+    const b = document.createElement('button')
+    b.textContent = n
+    if (v !== undefined) {
+      const e = document.createElement('em')
+      e.textContent = v
+      b.append(e)
+    }
+    b.onclick = () => { audio.start(); audio.play('ui'); sel = i; f() }
+    b.onfocus = b.onmousemove = () => { if (sel !== i) { sel = i; mark() } }
+    list.append(b)
+  })
+  mark()
+  if (restoreFocus || dev === 'pad') list.children[sel].focus()
+}
 function mark() { [...$('#list').children].forEach((b, i) => b.classList.toggle('on', i === sel)) }
 function menuKey(k) { const n = cur.items.length, it = cur.items[sel]; if (k === 'ArrowDown' || k === 'KeyS') sel = (sel + 1) % n; else if (k === 'ArrowUp' || k === 'KeyW') sel = (sel + n - 1) % n; else if (k === 'Enter' || k === 'Space') { audio.start(); audio.play('ui'); delete press.Enter; it[1](); return } else if (it[2] !== undefined && (k === 'ArrowLeft' || k === 'ArrowRight')) { it[1](k === 'ArrowLeft' ? -1 : 1); return } else if (k === 'Escape') { if (page === 'pause') pause(false); else if (cur.back) back(); return } $('#list').children[sel].focus(); mark(); audio.play('ui', .6) }
 let menuPad = {}
