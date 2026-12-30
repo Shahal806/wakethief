@@ -1,10 +1,25 @@
 export class Audio {
   constructor() { this.b = {}; this.vol = { music: .7, sfx: .85 }; this.layers = {} }
   start() {
-    if (this.c) { this.c.resume(); return }
+    if (this.unavailable) return
+    if (this.c) { this.c.resume().catch(() => {}); return }
+    try {
+      this.init()
+    } catch {
+      // Browsers may deny a new context. Menus and gameplay still work silently.
+      this.unavailable = true
+      this.c?.close().catch(() => {})
+      this.c = this.lp = null
+    }
+  }
+  init() {
     const c = this.c = new (window.AudioContext || window.webkitAudioContext)(); this.master = c.createDynamicsCompressor(); this.master.threshold.value = -14; this.master.connect(c.destination)
     this.sfx = c.createGain(); this.mus = c.createGain(); this.duck = c.createGain(); this.lp = c.createBiquadFilter(); this.lp.type = 'lowpass'; this.lp.frequency.value = 20000; this.sfx.connect(this.lp); this.mus.connect(this.duck); this.duck.connect(this.lp); this.lp.connect(this.master); this.setVol()
-    for (const e of ['touchend', 'pointerup', 'keydown']) addEventListener(e, () => { if (c.state !== 'running' && !document.hidden) c.resume() }); document.addEventListener('visibilitychange', () => document.hidden ? c.suspend() : c.resume())
+    for (const e of ['touchend', 'pointerup', 'keydown']) addEventListener(e, () => { if (c.state !== 'running' && !document.hidden) c.resume().catch(() => {}) })
+    document.addEventListener('visibilitychange', () => {
+      const transition = document.hidden ? c.suspend() : c.resume()
+      transition.catch(() => {})
+    })
     const names = ['swing0', 'swing1', 'swing2', 'hit0', 'hit1', 'hit2', 'heavy', 'block', 'hurt', 'perfect', 'land', 'slam', 'boost', 'roll', 'jump', 'shot', 'gun', 'aim', 'wind', 'explosion', 'mine', 'core', 'open', 'alarm', 'thunder', 'splash', 'roar', 'ui', 'go']
     const get = async (n, e) => { try { this.b[n] = await c.decodeAudioData(await (await fetch(`snd/${n}.${e}`)).arrayBuffer()) } catch { } }
     names.forEach(n => get(n, 'mp3'))
