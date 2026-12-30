@@ -17,7 +17,7 @@ html,body{height:100%;background:#070a0d;color:#e8edf0;font:500 20px/1.35 Saira,
 #say{position:absolute;left:50%;bottom:92px;width:min(640px,84vw);transform:translateX(-50%);text-align:center;font-size:24px;opacity:0;transition:opacity .2s}#say.on,#tip.on{opacity:1}#say b{color:#ffb35c;margin-right:10px}
 #tip{position:absolute;left:50%;top:17%;transform:translateX(-50%);background:#070a0dcc;padding:9px 18px;font-size:21px;opacity:0;transition:opacity .25s;max-width:88vw;text-align:center}#tip b{color:#8fe6f5}
 #boss{position:absolute;left:50%;top:26px;width:min(480px,46vw);transform:translateX(-50%);text-align:center;font:22px Stencil}#boss div{height:8px;background:#0009;margin-top:5px;outline:1px solid #ffffff2b}#boss i{display:block;height:100%;background:#e8622c;transform-origin:0 0}
-#mark{position:absolute;left:0;top:0;width:0;height:0}#mark span{position:absolute;transform:translate(-50%,-34px);white-space:nowrap;font-size:20px}#mark:after{content:"";position:absolute;width:11px;height:11px;border:2px solid #ffb35c;transform:translate(-50%,-50%) rotate(45deg)}
+#mark{position:absolute;left:0;top:0;width:0;height:0}#mark span{position:absolute;transform:translate(18px,-50%);white-space:nowrap;font-size:20px}#mark.port span{transform:translate(calc(-100% - 18px),-50%)}#mark:after{content:"";position:absolute;width:11px;height:11px;border:2px solid #ffb35c;transform:translate(-50%,-50%) rotate(45deg)}
 :root{--b:clamp(66px,19vmin,96px);--sr:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-left,0px);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
 .tb{position:fixed;border-radius:50%;border:2px solid #ffffff73;background:#070a0d73;color:#fff;font:700 calc(var(--b)*.24)/1 Saira;padding:0;width:var(--b);height:var(--b);touch-action:none}.tb.on{background:#5fd3ea99;border-color:#fff}
 #bFly{right:calc(20px + var(--sr));bottom:calc(20px + var(--sb));width:calc(var(--b)*1.24);height:calc(var(--b)*1.24)}#bHit{right:calc(32px + var(--b)*1.24 + var(--sr));bottom:calc(16px + var(--sb))}#bDash{right:calc(30px + var(--sr));bottom:calc(30px + var(--b)*1.24 + var(--sb))}
@@ -43,9 +43,17 @@ body:has(#menu:not([hidden])) :is(#hud,.tb,#pauseB,#stick){visibility:hidden}
 #menu{padding:max(14px,env(safe-area-inset-top)) max(24px,7vw,env(safe-area-inset-left)) max(14px,env(safe-area-inset-bottom));justify-content:safe center;touch-action:pan-y;-webkit-overflow-scrolling:touch}
 @media(max-width:700px){#menu{background:linear-gradient(0deg,#04070af5 30%,#04070a99 62%,#04070a33)}#menu.title{justify-content:flex-end;padding-bottom:calc(64px + var(--sb))}#list button{min-width:min(300px,82vw)}.k td:nth-child(3),.k th:nth-child(3){display:none}}
 @media(max-height:480px){#logo p{margin:5px 0 8px;font-size:19px}#list button{padding-block:9px;font-size:21px;min-height:40px}h1{font-size:52px}h2{font-size:30px;margin-bottom:8px}#body{font-size:18px;margin-bottom:6px}#body p{margin-bottom:8px}#body li{padding:2px 0}th,td{padding-block:3px}#menu.settings #list,#menu.pause #list{display:grid;grid-template-columns:1fr 1fr;column-gap:44px;width:min(680px,100%)}#menu.settings #list button,#menu.pause #list button{min-width:0}}
+#pos{align-items:center;background:linear-gradient(90deg,#061019e8,#06101988);border-left:3px solid #ffb35c;padding:4px 12px 4px 8px;line-height:1}
+#pos small{font:700 11px sans-serif;letter-spacing:2px}
+#order{display:block;color:#a5efff;font-size:22px;margin-top:3px}
+#order.danger{color:#ffac68}
+.touch #pos{padding:2px 6px;gap:6px;top:calc(7px + var(--st))}
+.touch #order{font-size:17px}
+#mark span,#say span,#say b{background:#061019bc;padding:1px 5px;box-decoration-break:clone}
+@media(prefers-reduced-motion:reduce){#pos.pop #place{animation:none}}
 </style></head><body>
 <canvas id="c" tabindex="-1"></canvas>
-<div id="hud"><div id="pos"><span id="place">6</span><small>of 6</small></div><div id="dist"><div><b id="road">60.0</b> <span>km to harbour</span></div></div><div id="boss" hidden>Captain Rhee<div><i></i></div></div><div id="tip"></div><div id="mark" hidden><span></span></div><div id="say"></div><div id="bars"><label>Armour</label><div id="hp"><i></i></div><label>Fuel</label><div id="fuel"><i></i></div></div></div>
+<div id="hud"><div id="pos"><span id="place">1</span><div><small>OF 5 SHIPS</small><strong id="order"></strong></div></div><div id="dist"><div><b id="road">60.0</b> <span>km to harbour</span></div></div><div id="boss" hidden>Captain Rhee<div><i></i></div></div><div id="tip"></div><div id="mark" hidden><span></span></div><div id="say"></div><div id="bars"><label>Armour</label><div id="hp"><i></i></div><label>Fuel</label><div id="fuel"><i></i></div></div></div>
 <div id="stick" hidden><i></i></div><button class="tb" id="bHit">Blade</button><button class="tb" id="bDash">Dash</button><button class="tb" id="bFly">Fly</button><button id="pauseB" aria-label="Pause">II</button>
 <div id="menu" hidden><div id="logo"><h1>Wakethief</h1><p>Five warships. One night. No fuel but the wind they leave behind.</p></div><h2 id="head"></h2><div id="body"></div><div id="list"></div></div>
 <div id="turn">Best with the phone turned sideways</div><div id="fps"></div><div id="load"><h1>Wakethief</h1><div id="bar"><i></i></div><p>Loading</p></div>

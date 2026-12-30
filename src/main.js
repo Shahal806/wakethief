@@ -4,7 +4,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js'
-import { Sim, CAMPAIGN, SLASH, KIND, turn, ROAD } from './sim.js'
+import { fuse, inBlast, Sim, CAMPAIGN, SLASH, KIND, turn, ROAD } from './sim.js'
 import { bot } from './bot.js'
 import { U, FOG, makeSky, makeSea, makeRain, makeWake, Particles } from './world.js'
 import { Actor, prepare, patch, stand, run, FLY, LAND, slashPose, windPose, swingPose, aimPose, guard, rollPose, hurtPose, deadPose, kneel } from './actor.js'
@@ -14,7 +14,7 @@ T.ShaderChunk.opaque_fragment = 'outgoingLight = min( outgoingLight, vec3( 1.7 )
 const $ = s => document.querySelector(s), Q = new URLSearchParams(location.search), rnd = (a, b) => a + Math.random() * (b - a), clamp = (v, a, b) => v < a ? a : v > b ? b : v
 const touch = matchMedia('(pointer: coarse)').matches
 const store = { get: k => { try { return JSON.parse(localStorage.getItem('wakethief.' + k)) } catch { return null } }, set: (k, v) => { try { localStorage.setItem('wakethief.' + k, JSON.stringify(v)) } catch { } } }
-const opt = Object.assign({ quality: 'auto', music: 7, sfx: 9, look: 5, shake: true, buzz: true, fps: false }, store.get('options'))
+const opt = Object.assign({ quality: 'auto', music: 7, sfx: 9, look: 5, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, buzz: true, fps: false }, store.get('options'))
 const TIER = { low: { px: 1.25, sh: 1024, rings: 70, segs: 110, rain: 700, ms: 0, half: 1, lamps: 3 }, medium: { px: 1, sh: 1536, rings: 110, segs: 160, rain: 1300, ms: 2 }, high: { px: 1.5, sh: 2048, rings: 150, segs: 220, rain: 2200, ms: 4 } }
 let tier = Q.get('q') || (opt.quality === 'auto' ? (touch ? 'low' : 'medium') : opt.quality)
 if (!TIER[tier]) tier = 'medium'
@@ -92,7 +92,16 @@ const mineGL = new Map()
 // --------------------------------------------------------------------- input
 const keys = {}, press = {}, I = { mx: 0, my: 0, yaw: 0, jump: false, attack: false, dodge: false }; let camYaw = 0, camPitch = .16, idle = 9, dev = touch ? 'touch' : 'keys', stick = null, look = null
 const LABEL = { keys: { fly: 'Space', hit: 'Left click', dash: 'Shift', move: 'W A S D' }, pad: { fly: 'A', hit: 'X', dash: 'B', move: 'Left stick' }, touch: { fly: 'Fly', hit: 'Blade', dash: 'Dash', move: 'your left thumb' } }
-addEventListener('keydown', e => { if (e.repeat) return; dev = 'keys'; keys[e.code] = 1; press[e.code] = 1; if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault(); if ((e.code === 'Escape' || e.code === 'KeyP') && playing()) pause(true); else if (menuOn()) menuKey(e.code) })
+addEventListener('keydown', e => { if (e.repeat) return
+  if (menuOn()) {
+    if (e.code === 'Tab') return
+    if (!['Space','Enter','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','Escape','KeyP'].includes(e.code)) return
+    e.preventDefault()
+    dev = 'keys'
+    menuKey(e.code === 'KeyP' ? 'Escape' : e.code)
+    return
+  }
+  dev = 'keys'; keys[e.code] = 1; press[e.code] = 1; if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault(); if ((e.code === 'Escape' || e.code === 'KeyP') && playing()) pause(true) })
 addEventListener('keyup', e => { keys[e.code] = 0 }); addEventListener('blur', () => { for (const k in keys) keys[k] = 0; if (playing() && !Q.has('bot')) pause(true) })
 $('#c').addEventListener('mousedown', e => { if (dev === 'touch' || !playing()) return; dev = 'keys'; if (document.pointerLockElement !== $('#c')) { $('#c').requestPointerLock?.()?.catch?.(() => { }) } if (e.button === 0) press.hit = 1; if (e.button === 2) press.dash = 1 }); addEventListener('contextmenu', e => e.preventDefault())
 addEventListener('mousemove', e => { if (document.pointerLockElement && playing()) { turnCam(e.movementX * .0022, e.movementY * .0018) } }); document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && playing() && dev === 'keys' && !Q.has('bot')) pause(true) })
@@ -103,26 +112,53 @@ $('#c').addEventListener('touchmove', e => { e.preventDefault(); for (const t of
 for (const n of ['touchend', 'touchcancel']) $('#c').addEventListener(n, e => { for (const t of e.changedTouches) { if (stick?.id === t.identifier) stick = null; if (look?.id === t.identifier) look = null } })
 let padWas = {}
 function readInput(d) {
-  let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), jump = keys.Space || keys.fly, hit = press.hit || press.KeyJ || press.Enter, dash = press.dash || press.ShiftLeft || press.ShiftRight || press.KeyK
+  let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), jump = keys.Space || keys.fly || press.Space || press.fly, hit = press.hit || press.KeyJ || press.Enter, dash = press.dash || press.ShiftLeft || press.ShiftRight || press.KeyK
   if (stick) { const l = Math.hypot(stick.dx, stick.dy), k = Math.min(1, l / 52); if (l > 7) { x = stick.dx / l * k; y = -stick.dy / l * k } }
   const g = navigator.getGamepads?.()[0]; if (g) { const b = i => g.buttons[i]?.pressed, ax = i => Math.abs(g.axes[i] || 0) > .16 ? g.axes[i] : 0; if (g.buttons.some(q => q.pressed) || ax(0) || ax(1)) dev = 'pad'
-    if (dev === 'pad') { if (ax(0) || ax(1)) { x = ax(0); y = -ax(1) } jump = jump || b(0) || b(7); hit = hit || b(2) && !padWas[2] || b(5) && !padWas[5]; dash = dash || b(1) && !padWas[1] || b(4) && !padWas[4]; if (ax(2) || ax(3)) turnCam(ax(2) * 2.9 * d, ax(3) * 1.9 * d); if (b(9) && !padWas[9]) playing() ? pause(true) : 0 } padWas = g.buttons.map(q => q.pressed) }
+    if (dev === 'pad') { if (ax(0) || ax(1)) { x = ax(0); y = -ax(1) } jump = jump || b(0) || b(7); hit = hit || b(2) && !padWas[2] || b(5) && !padWas[5]; dash = dash || b(1) && !padWas[1] || b(4) && !padWas[4]; if (ax(2) || ax(3)) turnCam(ax(2) * 2.9 * d, ax(3) * 1.9 * d); if (b(9) && !padWas[9]) playing() && pause(true) } padWas = g.buttons.map(q => q.pressed) }
   const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l } I.mx = x; I.my = y; I.yaw = camYaw; I.jump = !!jump; I.attack = !!hit; I.dodge = !!dash; for (const k in press) delete press[k]
 }
 
 // ----------------------------------------------------------------------- HUD
 const say = []; let sayT = 0, shown = {}, tipT = 0, bossOn = null, shake = 0, travel = 0, hurtFx = 0, stormT = 5
-const menuOn = () => !$('#menu').hidden, playing = () => !titleMode && !paused && !menuOn() && sim && !sim.demo
+const menuOn = () => !$('#menu').hidden, playing = () => !titleMode && !paused && !menuOn() && sim && !sim.demo && sim.mode === 'play'
 function tip(k, html, t = 6) { if (shown[k] || sim.demo) return; shown[k] = 1; $('#tip').innerHTML = html.replace(/\{(\w+)\}/g, (_, q) => `<b>${LABEL[dev][q]}</b>`); $('#tip').classList.add('on'); tipT = t }
+function objective(game, w) {
+  const s = game.target, p = game.player
+  if (game.mode === 'won') return 'Cores secured'
+  if (p.dead) return 'Recovering…'
+  if (s.state === 'burning') {
+    const action = inBlast(s, w) ? 'Escape' : 'Clear'
+    return action + ' · ' + Math.max(0, Math.ceil(fuse(s) - s.t)) + ' s'
+  }
+  if (p.ship === s) {
+    if (s.open) return 'Strike core · ' + s.core
+    if (p.focus > 0) return 'Perfect · ×1.6'
+    const left = game.foes.filter(f => f.ship === s && !f.dead).length
+    return left ? 'Wave ' + (s.wave + 1) + ' · ' + left + ' left' : 'Deck clear'
+  }
+  const height = game.below(w)
+  if (height > 2.2 && height < 60) return 'Dive · ' + LABEL[dev].hit
+  if (height < 60) return 'Land on deck'
+  if (p.y < s.D + 1 && p.z > s.z) return 'Climb · ' + LABEL[dev].fly
+  if (p.wake > .15) return 'In wake'
+  if (p.z > s.z + s.L / 2 && p.y >= s.D + 14) return 'Glide lower'
+  return 'Board ' + s.c.name
+}
 function hud(d) {
   const p = sim.player, w = sim.world(p), s = sim.target; $('#hp i').style.transform = `scaleX(${p.hp / 100})`; $('#fuel i').style.transform = `scaleX(${p.fuel})`; $('#fuel').className = p.wake > .15 && !p.ship ? 'fill' : p.fuel < .22 ? 'low' : ''; $('#hp').className = p.hp < 30 ? 'low' : ''
-  $('#place').textContent = 6 - sim.ships.filter(q => ['burning', 'dying', 'gone'].includes(q.state)).length; $('#road').textContent = Math.max(0, sim.road / 1000).toFixed(1); $('#road').parentElement.className = sim.road < 6000 ? 'low' : ''
+  const order = $('#order'), task = objective(sim, w)
+  if (order.textContent !== task) order.textContent = task
+  order.className = s.state === 'burning' && inBlast(s, w) ? 'danger' : ''
+  const number = String(sim.cur + 1)
+  if ($('#place').textContent !== number) $('#place').textContent = number
+  $('#road').textContent = Math.max(0, sim.road / 1000).toFixed(1); $('#road').parentElement.className = sim.road < 6000 ? 'low' : ''
   const sayNow = say[0]; if (sayNow) { sayNow.delay -= d; if (sayNow.delay <= 0) { if (!sayNow.on) { sayNow.on = 1; $('#say').innerHTML = `<b></b><span></span>`; $('#say b').textContent = sayNow.who; $('#say span').textContent = sayNow.text; $('#say').classList.add('on'); sayT = 1.6 + sayNow.text.length * .052 } sayT -= d; if (sayT < 0) { say.shift(); $('#say').classList.remove('on') } } }
   tipT -= d; if (tipT < 0) $('#tip').classList.remove('on')
   const cap = sim.foes.find(f => f.kind === 'captain'); if (cap && !cap.dead) { $('#boss').hidden = false; $('#boss i').style.transform = `scaleX(${Math.max(0, cap.hp / cap.max)})` } else $('#boss').hidden = true
   // marker on whatever matters next
   let q = null, txt = ''; if (s && sim.mode === 'play') { if (p.ship === s && s.open && s.state === 'target') { q = A.set(s.x + s.d.core[0], s.D + 4.6, s.z - s.d.core[1]); txt = 'Core' } else if (p.ship && p.ship.state === 'burning') { q = A.set(p.ship.x, p.ship.D + 5, p.ship.z - p.ship.L / 2 - 10); txt = 'Jump' } else if (!p.ship) { const n = s.state === 'burning' && sim.ships[s.i + 1] || s; if (sim.below(w) < 30 && n === s) { $('#mark').hidden = true; q = null } else q = A.set(n.x, n.D + 6, n.z + n.L / 2 - 8); if (q) txt = n.c.name + '  ' + Math.max(0, Math.round(Math.hypot(w.x - q.x, w.z - q.z))) + ' m' } }
-  const m = $('#mark'); if (q) { q.project(cam); const back = q.z > 1, x = clamp((back ? -q.x : q.x), -.9, .9), y = clamp(back ? -.7 : q.y, -.6, .58); m.style.transform = `translate(${(x * .5 + .5) * innerWidth}px,${(-y * .5 + .5) * innerHeight}px)`; m.firstElementChild.textContent = txt; m.hidden = false } else m.hidden = true
+  const m = $('#mark'); if (q) { q.project(cam); const back = q.z > 1, x = clamp((back ? -q.x : q.x), -.9, .9), y = clamp(back ? -.7 : q.y, -.6, .58); m.style.transform = `translate(${(x * .5 + .5) * innerWidth}px,${(-y * .5 + .5) * innerHeight}px)`; m.classList.toggle('port', x > 1 - 290 / innerWidth); if (m.firstElementChild.textContent !== txt) m.firstElementChild.textContent = txt; m.hidden = false } else m.hidden = true
 }
 
 // -------------------------------------------------------------------- events
@@ -176,7 +212,7 @@ function events() {
       case 'crackle': { const s = e.ship, q = wp(s, rnd(-.4, .4) * s.W, s.D + rnd(0, 3), rnd(-.4, .45) * s.L); boom(q, .45); snd('mine', clamp(.9 - Math.hypot(q.x - w.x, q.z - w.z) / 90, .1, .6), 1.2, q); shake = Math.max(shake, .35) } break
       case 'blow': { buzz([120, 60, 220]); const s = e.ship; snd('explosion', 1); shake = 1.6; for (let i = 0; i < 7; i++) boom(wp(s, rnd(-.3, .3) * s.W, s.D + rnd(0, 7), (i / 6 - .5) * s.L * .8), 1.3); const q = wp(s, 0, s.D, 0); flashL(V(q.x, q.y + 12, q.z), [1, .5, .2], 6000); ring(q.x, 1, q.z, 110, [6, 2.4, .7], 1.3) } break
       case 'overtake': if (quiet) { store.set('ship', sim.cur); $('#pos').classList.remove('pop'); void $('#pos').offsetWidth; $('#pos').classList.add('pop') } break
-      case 'won': if (quiet) { store.set('ship', 0); store.set('won', 1); setTimeout(() => ending(true), 7500); say.push({ who: 'Ilya', text: 'All five cores. The breakwater is lighting up, Vesna. All of it.', delay: 1.4 }) } break
+      case 'won': if (quiet) { store.set('ship', 0); store.set('won', 1); const winner = sim; setTimeout(() => { if (sim === winner) ending(true) }, 7500); say.push({ who: 'Ilya', text: 'All five cores. The breakwater is lighting up, Vesna. All of it.', delay: 1.4 }) } break
       case 'lost': if (quiet) ending(false); break
     } }
   sim.events.length = 0
@@ -267,12 +303,12 @@ function music() {
 let fpsN = 0, fpsT = 0, last = 0, acc = 0, T0 = 0, slowFrames = 0, frames = 0, botState = {}, mus = 0
 function frame(d) {
   if (!paused) { T0 += d; if (sim.demo || Q.has('bot')) { Object.assign(I, bot(sim, botState, sim.demo ? 1 : .9)) } else readInput(d); if (sim.demo) sim.player.hp = 100
-    acc = Math.min(acc + d, .1); let first = true; while (acc >= 1 / 60) { acc -= 1 / 60; sim.step(I, 1 / 60); I.attack = I.dodge = false; first = false } if (first) { if (I.attack) press.hit = 1; if (I.dodge) press.dash = 1 }
+    acc = Math.min(acc + d, .1); let first = true; while (acc >= 1 / 60) { acc -= 1 / 60; sim.step(I, 1 / 60); I.attack = I.dodge = false; first = false } if (first) { if (I.jump) press.fly = 1; if (I.attack) press.hit = 1; if (I.dodge) press.dash = 1 }
     const vd = d * (sim.stop > 0 ? .1 : sim.slowT > 0 ? sim.slow : 1); drawShips(vd, T0); events(); drawHero(vd, T0); drawCrew(vd, T0); drawBits(vd, T0); smoke.tick(vd); fire.tick(vd); titleMode ? titleCam(d, T0) : (cam.clearViewOffset(), camera(d, T0)); drawWorld(vd, T0); hurtFx = Math.max(0, hurtFx - d * 2.4)
     const g = grade.uniforms, p = sim.player; g.t.value = T0 % 10; g.hurt.value = Math.max(hurtFx * .8, p.hp < 30 && !sim.demo ? .28 + Math.sin(T0 * 5) * .1 : 0, p.dead ? .7 : 0); g.sp.value += ((p.boost > 0 ? .9 : p.ship ? 0 : clamp((-p.vz - 18) / 60, 0, .35)) - g.sp.value) * Math.min(1, d * 8); g.slow.value += ((sim.slowT > 0 ? 1 : 0) - g.slow.value) * Math.min(1, d * 12); g.fade.value += ((p.dead > 1.6 && !sim.demo ? 0 : 1) - g.fade.value) * Math.min(1, d * 6); g.bars.value += ((sim.mode === 'won' ? 1 : 0) - g.bars.value) * Math.min(1, d * 2); if (!titleMode) hud(d); if (sim.demo && (sim.mode !== 'play' || sim.cur > 3)) begin(1, true) }
   if ((mus += d) > .15) { mus = 0; music() }
   if (stick) { const k = $('#stick'); k.hidden = false; k.style.transform = `translate(${stick.x}px,${stick.y}px)`; const l = Math.hypot(stick.dx, stick.dy), c = Math.min(1, 46 / (l || 1)); k.firstElementChild.style.transform = `translate(${stick.dx * c}px,${stick.dy * c}px)` } else $('#stick').hidden = true
-  comp.render(d)
+  if (!paused) comp.render(d)
 }
 function loop(n) { requestAnimationFrame(loop); const d = Math.min(.05, (n - last) / 1000 || .016); last = n; fpsN++; if (n - fpsT > 1000) { $('#fps').textContent = opt.fps ? Math.round(fpsN * 1000 / (n - fpsT)) + ' fps, ' + Math.round(scale * 100) + '%' : ''; fpsN = 0; fpsT = n } if (Q.has('manual')) return
   frame(d); if (!document.hidden && !paused) { frames++; if (d > .0215) slowFrames++; if (frames >= 60) { if (slowFrames > 30 && scale > .45) { scale = Math.max(.45, scale - .13); size(); if (scale < .75 && moon.castShadow && opt.quality === 'auto') { moon.shadow.mapSize.set(1024, 1024); moon.shadow.map?.dispose(); moon.shadow.map = null } } frames = slowFrames = 0 } } }
@@ -297,22 +333,31 @@ const show = v => v === true ? 'on' : v === false ? 'off' : v
 function saveOpt() { store.set('options', opt); audio.vol = { music: opt.music / 10, sfx: opt.sfx / 10 }; audio.setVol() }
 const set = (n, k, L) => [n, d => { opt[k] = L[(L.indexOf(opt[k]) + (d || 1) + L.length) % L.length]; saveOpt(); if (k === 'quality') { tier = opt.quality === 'auto' ? (touch ? 'low' : 'medium') : opt.quality; scale = 1; rt.samples = TIER[tier].ms; size() } menu('settings', sel) }, show(opt[k])], num = (n, k) => [n, d => { opt[k] = d ? clamp(opt[k] + d, 0, 10) : (opt[k] + 1) % 11; saveOpt(); menu('settings', sel) }, opt[k]]
 function back() { menu(from) }
-function menu(p, s = 0) { if (p === 'title' || p === 'pause') from = p; page = p; cur = PAGES[p](); sel = s; const m = $('#menu'); m.hidden = false; m.className = p; $('#logo').hidden = p !== 'title'; $('#head').textContent = cur.head || ''; $('#body').innerHTML = cur.html || ''; const L = $('#list'); L.innerHTML = ''; cur.items.forEach(([n, f, v], i) => { const b = document.createElement('button'); b.textContent = n; if (v !== undefined) { const e = document.createElement('em'); e.textContent = v; b.append(e) } b.onclick = () => { audio.start(); audio.play('ui'); sel = i; f() }; b.onmouseenter = () => { sel = i; mark() }; L.append(b) }); mark() }
+function menu(p, s = 0) { if (p === 'title' || p === 'pause') from = p; page = p; cur = PAGES[p](); sel = s; const m = $('#menu'); m.hidden = false; m.className = p; $('#logo').hidden = p !== 'title'; $('#head').textContent = cur.head || ''; $('#body').innerHTML = cur.html || ''; const L = $('#list'); L.innerHTML = ''; cur.items.forEach(([n, f, v], i) => { const b = document.createElement('button'); b.textContent = n; if (v !== undefined) { const e = document.createElement('em'); e.textContent = v; b.append(e) } b.onclick = () => { audio.start(); audio.play('ui'); sel = i; f() }; b.onfocus = b.onmouseenter = () => { sel = i; mark() }; L.append(b) }); mark() }
 function mark() { [...$('#list').children].forEach((b, i) => b.classList.toggle('on', i === sel)) }
-function menuKey(k) { const n = cur.items.length, it = cur.items[sel]; if (k === 'ArrowDown' || k === 'KeyS') sel = (sel + 1) % n; else if (k === 'ArrowUp' || k === 'KeyW') sel = (sel + n - 1) % n; else if (k === 'Enter' || k === 'Space') { audio.start(); audio.play('ui'); delete press.Enter; it[1](); return } else if (it[2] !== undefined && (k === 'ArrowLeft' || k === 'ArrowRight')) { it[1](k === 'ArrowLeft' ? -1 : 1); return } else if (k === 'Escape') { if (page === 'pause') pause(false); else if (cur.back) back(); return } mark(); audio.play('ui', .6) }
-setInterval(() => { const g = navigator.getGamepads?.()[0]; if (!g || !menuOn()) return; const b = i => g.buttons[i]?.pressed, s = setInterval.w || {}, now = { up: b(12) || g.axes[1] < -.5, dn: b(13) || g.axes[1] > .5, l: b(14), r: b(15), a: b(0), b: b(1) || b(9) }; for (const [k, c] of [['up', 'ArrowUp'], ['dn', 'ArrowDown'], ['l', 'ArrowLeft'], ['r', 'ArrowRight'], ['a', 'Enter'], ['b', 'Escape']]) if (now[k] && !s[k]) { dev = 'pad'; menuKey(c) } setInterval.w = now }, 50)
-function hideMenu() { $('#menu').hidden = true; document.activeElement?.blur() }
+function menuKey(k) { const n = cur.items.length, it = cur.items[sel]; if (k === 'ArrowDown' || k === 'KeyS') sel = (sel + 1) % n; else if (k === 'ArrowUp' || k === 'KeyW') sel = (sel + n - 1) % n; else if (k === 'Enter' || k === 'Space') { audio.start(); audio.play('ui'); delete press.Enter; it[1](); return } else if (it[2] !== undefined && (k === 'ArrowLeft' || k === 'ArrowRight')) { it[1](k === 'ArrowLeft' ? -1 : 1); return } else if (k === 'Escape') { if (page === 'pause') pause(false); else if (cur.back) back(); return } $('#list').children[sel].focus(); mark(); audio.play('ui', .6) }
+let menuPad = {}
+setInterval(() => { const g = navigator.getGamepads?.()[0]; if (!g) return; const b = i => g.buttons[i]?.pressed, s = menuPad || {}, now = { up: b(12) || g.axes[1] < -.5, dn: b(13) || g.axes[1] > .5, l: b(14), r: b(15), a: b(0), b: b(1) || b(9) }; if (menuOn()) for (const [k, c] of [['up', 'ArrowUp'], ['dn', 'ArrowDown'], ['l', 'ArrowLeft'], ['r', 'ArrowRight'], ['a', 'Enter'], ['b', 'Escape']]) if (now[k] && !s[k]) { dev = 'pad'; menuKey(c) } menuPad = now }, 50)
+function hideMenu() {
+  for (const k in keys) delete keys[k]
+  for (const k in press) delete press[k]
+  stick = look = null
+  document.querySelectorAll('.tb.on').forEach(b => b.classList.remove('on'))
+  padWas = navigator.getGamepads?.()[0]?.buttons.map(b => b.pressed) || {}
+  $('#menu').hidden = true; document.activeElement?.blur() }
 let awake = null
 async function phone() { if (!touch) return
   try { if (!document.fullscreenElement && !installed()) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }) } catch { }
   try { await screen.orientation?.lock?.('landscape') } catch { }
   try { awake = await navigator.wakeLock?.request('screen') } catch { } }
 const buzz = n => { if (touch && opt.buzz) try { navigator.vibrate?.(n) } catch { } }
-function play(i) { phone(); audio.start(); audio.play('go', .9); titleMode = false; paused = false; hideMenu(); document.body.className = 'play' + (touch ? ' touch' : ''); size(); begin(i); $('#tip').classList.remove('on'); $('#say').classList.remove('on'); if (i === 0) tip('fly', 'Hold {fly} to climb. Move with {move}. <b>Stay in the bright wind</b> behind the ship to refuel.', 11); if (!touch) $('#c').requestPointerLock?.()?.catch?.(() => { }) }
-function pause(on) { if (on === paused) return; paused = on; if (on) { document.exitPointerLock?.(); menu('pause') } else { hideMenu(); if (!touch && dev === 'keys') $('#c').requestPointerLock?.()?.catch?.(() => { }) } }
+function play(i) { phone(); audio.start(); audio.dull(20000); audio.play('go', .9); titleMode = false; paused = false; hideMenu(); document.body.className = 'play' + (touch ? ' touch' : ''); size(); begin(i); $('#tip').classList.remove('on'); $('#say').classList.remove('on'); if (i === 0) tip('fly', 'Move with {move}. Hold {fly} to climb, release to glide. <b>Fly low in the wake to refuel.</b>', 11); if (!touch) $('#c').requestPointerLock?.()?.catch?.(() => { }) }
+function pause(on) { if (on === paused) return; paused = on
+  if (on && dev === 'pad') menuPad.b = true
+  if (on) { document.exitPointerLock?.(); menu('pause') } else { hideMenu(); if (!touch && dev === 'keys') $('#c').requestPointerLock?.()?.catch?.(() => { }) } }
 function title() { titleMode = true; paused = false; document.body.className = 'title' + (touch ? ' touch' : ''); size(); begin(1, true); menu('title'); audio.dull(20000) }
 function ending(won) { document.exitPointerLock?.(); const s = sim.stats, m = Math.floor(s.time / 60), x = String(Math.floor(s.time % 60)).padStart(2, '0'); PAGES.end = () => ({ head: won ? 'The harbour holds' : 'The storm got there first', html: won ? `<p>Five cores came home before the water did. Nobody at the breakwater asked how. They left a light on for you anyway.</p><dl><dt>Time</dt><dd>${m}:${x}</dd><dt>Crew put down</dt><dd>${s.kills}</dd><dt>Perfect slips</dt><dd>${s.perfect}</dd><dt>Times lost to the sea</dt><dd>${s.deaths}</dd></dl>` : '<p>The convoy reached harbour with the cores still aboard.</p>', items: won ? [['Race again', () => play(0)], ['Back to title', title]] : [['Try that ship again', () => play(sim.cur)], ['Back to title', title]] }); menu('end') }
-$('#pauseB').onclick = () => pause(true)
+$('#pauseB').onclick = () => { if (playing()) pause(true) }
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing()) pause(true) })
 
 load().then(() => { size(); $('#load').hidden = true; title(); if (Q.has('manual') || Q.has('bot')) window.__w = { get sim() { return sim }, frame, play, pause, opt, gl, cam, camP, setCam(y, p) { camYaw = y; camPitch = p; idle = 0 }, bot: () => bot(sim, botState, .9), I, T, scene, U, audio, get tier() { return tier }, get scale() { return scale } }; requestAnimationFrame(loop) }).catch(e => { console.error(e); $('#load p').textContent = 'The game could not start: ' + e.message })

@@ -27,6 +27,9 @@ const GAP = 170
 export const ROAD = 60000          // metres to the harbour when the race starts
 const PACE = 62                    // convoy speed, metres a second
 
+export const fuse = s => s.c.ship === 'flagship' ? 13 : 9
+export const inBlast = (s, w) => Math.abs(w.x - s.x) < s.W / 2 + 14 && Math.abs(w.z - s.z) < s.L / 2 + 14
+
 export class Sim {
   constructor(shipData, seed = 1) {
     this.data = shipData; this.seed = seed; this.t = 0; this.events = []; this.slow = 0; this.slowT = 0; this.stop = 0
@@ -324,7 +327,7 @@ export class Sim {
     const nx = s.x0 + Math.sin(this.t * .16 + s.i * 1.7) * 7; s.vx = (nx - s.x) / d; s.x = nx
     if (s.state === 'dying') { s.vz = Math.min(46, s.vz + 11 * d); s.z += s.vz * d; s.sink += d; if (s.sink > 9) { s.state = 'gone'; this.emit('gone', { ship: s }) } return }
     if (s.state === 'burning') {
-      const T = s.c.ship === 'flagship' ? 13 : 9
+      const T = fuse(s)
       if (Math.floor(s.t * 2.2) !== Math.floor((s.t - d) * 2.2)) this.emit('crackle', { ship: s })
       if (s.t > T) this.blow(s)
       return
@@ -350,7 +353,7 @@ export class Sim {
   }
   blow(s) {
     const p = this.player, w = this.world(p); s.state = 'dying'; s.vz = 0; this.emit('blow', { ship: s }); this.foes = this.foes.filter(f => f.ship !== s)
-    const near = Math.abs(w.x - s.x) < s.W / 2 + 14 && Math.abs(w.z - s.z) < s.L / 2 + 14
+    const near = inBlast(s, w)
     if (p.ship === s) this.leave()
     p.ground = false; p.ship = null
     if (near && !p.dead) { p.hp -= 45; p.vy = 17; p.vz = -46; p.safe = 1.2; p.hurt = .4; this.emit('hurt', { n: 45 }); if (p.hp <= 0) p.hp = 1; p.y = Math.max(p.y, s.D + 3) }

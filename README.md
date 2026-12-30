@@ -26,6 +26,8 @@ The game works offline once it is installed.
 | Blade, or dive from the air | Blade | Left click or J | X |
 | Dash, slip an attack | Dash | Shift or K | B |
 
+Pause with Esc, P, Start or the top-right button. The ship counter shows your next move. Glide low behind the stern to catch the wake, then climb to deck height. A perfect slip boosts damage by 60% for a short time. When the core breaks, fly beyond the hull until the countdown says Clear.
+
 If it runs slowly, set Picture to low in Settings. It also lowers the resolution by itself when it needs to.
 
 ## Build it
